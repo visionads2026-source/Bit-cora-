@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bitácora de Trading</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1318">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="Diario de trading en español para registrar operaciones binarias de divisas, ver estadísticas y gráficas, y respetar reglas propias de gestión de riesgo. Tema oscuro. Trading journal.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1318;--s:#181e26;--l:#2a3340;--t:#e8edf2;--m:#93a1b0;--g:#2fc58a;--r:#f06464;--b:#5b9dff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 'IBM Plex Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+nav{position:fixed;top:0;bottom:0;left:0;width:180px;background:var(--s);padding:20px 10px;display:flex;flex-direction:column;gap:4px;z-index:5}
+nav a{color:var(--m);text-decoration:none;padding:9px 12px;border-radius:6px}nav a.on{background:var(--l);color:var(--t)}
+main{margin-left:180px;padding:20px;max-width:1100px}
+h1{font-size:24px;margin:0 0 12px}h2{font-size:17px;margin:24px 0 8px}
+.k{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:1px;background:var(--l);border:1px solid var(--l)}
+.k div{background:var(--s);padding:10px 12px}.k small,label{display:block;color:var(--m);font-size:13px}.k b{font-size:20px}
+.box{background:var(--s);border:1px solid var(--l);border-radius:8px;padding:12px;margin:10px 0;overflow-x:auto}
+.al{border-left:6px solid var(--b)}.al.stop{border-color:var(--r)}.al.ok{border-color:var(--g)}
+.g{color:var(--g)}.r{color:var(--r)}.m{color:var(--m)}
+.f{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+input,select,textarea{width:100%;background:var(--bg);color:var(--t);border:1px solid var(--l);border-radius:6px;padding:8px;font:inherit}
+input[type=checkbox]{width:auto}textarea{min-height:170px}
+button{background:var(--b);color:#08111f;border:0;border-radius:6px;padding:8px 14px;font:600 14px inherit;cursor:pointer;margin:4px 4px 4px 0}button.q{background:var(--l);color:var(--t)}
+table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--l)}
+svg{width:100%;height:150px;display:block}img{max-width:100%}p.ex{white-space:pre-wrap}
+@media(max-width:700px){nav{top:auto;right:0;width:auto;flex-direction:row;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));justify-content:space-around;font-size:11px}nav a{padding:8px 2px}main{margin:0;padding:14px 12px 80px}}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;max-width:420px}.cal span{text-align:center;color:var(--m);font-size:12px}
+.cal small{display:block;min-height:14px;font-size:10px;line-height:14px;white-space:nowrap;letter-spacing:-.3px}.cal button{min-width:0;margin:0;padding:6px 0;background:var(--s);color:var(--t)}.cal button.G{background:#17684a}.cal button.P{background:#8c3038}.cal button.N{background:#5b6675}.cal button.sel{outline:2px solid var(--b)}
+button.on{background:var(--b);color:#08111f}
+.par>div{display:grid;grid-template-columns:1fr 1fr!important}.par>div>*{min-width:0;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<nav id="nav"></nav><main><div id="msg" class="m">Conectando con tus datos…</div><div id="v"></div></main>
+<script>
+const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),hoy=()=>iso(new Date());
+const DEF={rets:'80, 85, 90',preg:'',capital:1000,maxMonto:50,riesgo:5,maxOps:8,maxPerd:2,rachaG:3,maxGan:5,meta:100,bloqueoMin:15,limite:80,estr:'Liquidez, Soportes y resistencias, Ruptura de estructura, Retrocesos, Acción del precio',activos:'EUR/USD, GBP/USD, USD/JPY'};
+let C={...DEF},T=[],real=[],demo=false,ready=false,col=null,assets=null,dl=null,edit=null,P='todo',ref=hoy(),F={},del=null;
+const pl=t=>Math.round((t.res==='G'?t.monto*t.ret/100:t.res==='E'?0:-t.monto)*100)/100;
+const sum=a=>a.reduce((s,t)=>s+pl(t),0),wins=a=>a.filter(t=>t.res==='G').length,losses=a=>a.filter(t=>t.res==='P').length,wr=a=>wins(a)+losses(a)?wins(a)/(wins(a)+losses(a))*100:0;
+const $$=n=>(n<0?'−$':'$')+Math.abs(n).toFixed(2),col_=n=>n>0?'g':n<0?'r':'',money=n=>`<span class="${col_(n)}">${$$(n)}</span>`;
+const sort=()=>T.sort((a,b)=>(a.fecha+a.hora).localeCompare(b.fecha+b.hora));
+const group=(a,f)=>a.reduce((o,t)=>((o[f(t)]??=[]).push(t),o),{});
+const lunes=f=>{const d=new Date(f+'T12:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return iso(d)};
+const per=(t,p=P,r=ref)=>p==='todo'||(p==='anio'?t.fecha.slice(0,4)===r.slice(0,4):p==='dia'?t.fecha===r:p==='semana'?lunes(t.fecha)===lunes(r):t.fecha.slice(0,7)===r.slice(0,7));
+function streak(a){let n=0,k=a.at(-1)?.res;for(let i=a.length-1;i>=0&&a[i].res===k;i--)n++;return{k,n}}
+
+function alerts(){const q=C.silencio?.d===hoy()?C.silencio.m:[];const d=T.filter(t=>t.fecha===hoy()),out=[],net=sum(d);
+const u=C.unlock?.d===hoy()?C.unlock.n:0,np=losses(d.slice(u));
+if(wins(d)>=C.rachaG||wins(d)>=C.maxGan)out.push(['ok','¡Excelente trabajo! Alcanzaste tu objetivo de operaciones ganadas. Detente y protege tus ganancias.']);
+if(np>=C.maxPerd)out.push(['stop',`¡ADVERTENCIA! ${np} pérdidas hoy. Detente, analiza y evita operar por impulso.`,'pausa']);
+if(net<=-C.limite)out.push(['stop','¡LÍMITE DE PÉRDIDA ALCANZADO! No debes realizar más operaciones hoy.']);
+if(net>=C.meta)out.push(['ok','OBJETIVO CUMPLIDO. Protege tus ganancias y termina tu sesión.']);
+if(d.length>=C.maxOps)out.push(['stop',d.length>C.maxOps?'Has superado tu límite de operaciones. Finaliza tu sesión.':'Llegaste a tu límite de operaciones. Finaliza tu sesión.']);
+const bal=C.capital+sum(T);
+if(net>-C.limite&&bal<=C.capital-C.limite)out.push(['stop',`Tu capital bajó ${$$(C.capital-bal)} (límite: ${$$(C.limite)}). Detente y revisa tu plan.`]);
+if(net<C.meta&&bal>=C.capital+C.meta)out.push(['ok',`Tu capital aumentó ${$$(bal-C.capital)} (objetivo: ${$$(C.meta)}). Protege tus ganancias.`]);
+return out.filter(x=>!q.includes(x[1]))}
+function banner(){const a=alerts();if(!a.length)return'<div class="box al">Sesión abierta. Ningún límite alcanzado hoy.</div>';
+let h=a.map(x=>`<div class="box al ${x[0]}"><b>${x[1]}</b></div>`).join('');
+if(a.length===1&&a[0][2])h+='<div class="box">Para reactivar, escribe qué falló (mínimo 40 caracteres) y espera 15 minutos desde tu última operación.<textarea id="refl" style="min-height:60px"></textarea><button data-a="unlock">Reactivar sesión</button><span id="um" class="r"></span></div>';
+return h}
+
+function errores(a){const e=[];let up=0,fast=0;for(let i=1;i<a.length;i++){const p=a[i-1],t=a[i];if(p.res!=='P'||p.fecha!==t.fecha)continue;if(t.monto>p.monto)up++;const m=(new Date(t.fecha+'T'+t.hora)-new Date(p.fecha+'T'+p.hora))/6e4;if(m<5)fast++}
+if(up)e.push(`Subiste el monto después de perder ${up} vez/veces: problema de disciplina.`);
+if(fast)e.push(`${fast} entrada(s) menos de 5 min después de una pérdida (posible impulso).`);
+const v=a.filter(t=>t.v).length;if(v)e.push(`${v} operación(es) rompieron tus reglas.`);return e}
+const rank=(a,k)=>Object.entries(group(a,t=>t[k])).map(([n,l])=>({n,l,net:sum(l),wr:wr(l)})).sort((x,y)=>y.net-x.net);
+function resumen(a){if(!a.length)return'No hay operaciones en este periodo. Registra una para generar el resumen.';const b=rank(a,'estr')[0],n=sum(a);
+return`Realizaste ${a.length} operaciones: ganaste ${wins(a)} y perdiste ${losses(a)}, con ${a.length-wins(a)-losses(a)} empates. Efectividad: ${wr(a).toFixed(1)}%. Estrategia con mayor ganancia neta: ${E(b.n)} (${b.l.length} op.). ${errores(a).join(' ')} Tu resultado neto fue ${n>0?'positivo':n<0?'negativo':'neutro'}: ${$$(n)}.`}
+function observ(){const o=[];if(T.length<10)return['Necesitas al menos 10 operaciones para detectar patrones.'];
+const r=T.reduce((s,t)=>s+t.ret,0)/T.length,eq=1e4/(100+r);
+o.push(`Con un retorno promedio de ${r.toFixed(0)}%, necesitas acertar más del ${eq.toFixed(1)}% solo para no perder. Vas en ${wr(T).toFixed(1)}%.`);
+const days=Object.values(group(T,t=>t.fecha)),first=days.flatMap(d=>d.slice(0,3)),rest=days.flatMap(d=>d.slice(3)),over=days.flatMap(d=>d.slice(5));
+if(rest.length>=5)o.push(`Primeras 3 operaciones del día: ${wr(first).toFixed(0)}% de efectividad; las siguientes: ${wr(rest).toFixed(0)}%.`);
+if(over.length)o.push(`Después de la 5.ª operación del día tu resultado acumulado es ${$$(sum(over))} (${over.length} op.).`);
+const s=rank(T,'estr').filter(x=>x.l.length>=20);o.push(s.length>1?`Con muestra suficiente, ${E(s[0].n)} tiene tu mejor resultado neto.`:'Aún no hay dos estrategias con 20+ operaciones: no saques conclusiones sobre cuál es mejor.');
+const prev=new Date(lunes(hoy())+'T12:00');prev.setDate(prev.getDate()-7);const a=T.filter(t=>per(t,'semana',hoy())),b=T.filter(t=>per(t,'semana',iso(prev)));
+if(a.length&&b.length)o.push(`Esta semana: ${$$(sum(a))}; la anterior: ${$$(sum(b))}.`);return o.concat(errores(T))}
+
+function line(a){let v=C.capital+(P==='todo'||!a.length?0:sum(T.filter(t=>t.fecha<a[0].fecha)));const p=[v,...a.map(t=>v+=pl(t))],lo=Math.min(...p),hi=Math.max(...p),h=hi-lo||1;
+return`<svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Balance"><polyline fill="none" stroke="#5b9dff" stroke-width="2" vector-effect="non-scaling-stroke" points="${p.map((y,i)=>`${i/(p.length-1||1)*300},${95-(y-lo)/h*90}`)}"/></svg><small class="m">Mín. ${$$(lo)}, máx. ${$$(hi)}</small>`}
+function bars(rows){if(!rows.length)return'<span class="m">Sin datos.</span>';const m=Math.max(...rows.map(x=>Math.abs(x[1])),1),w=300/Math.max(rows.length,6);
+return`<svg viewBox="0 0 300 100" preserveAspectRatio="none">${rows.map(([n,v],i)=>{const h=Math.abs(v)/m*47;return`<rect x="${i*w+2}" y="${v>0?50-h:50}" width="${w-4}" height="${h}" fill="${v>0?'#2fc58a':'#f06464'}"><title>${E(n)}: ${$$(v)}</title></rect>`}).join('')}<line x1="0" x2="300" y1="50" y2="50" stroke="#2a3340"/></svg><small class="m">${E(rows[0][0])} a ${E(rows.at(-1)[0])}</small>`}
+const serie=(a,f,n)=>bars(Object.entries(group(a,f)).map(([k,l])=>[k,sum(l)]).slice(-n));
+const tabla=(h,r)=>`<div class="box"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const kpis=l=>`<div class="k">${l.map(([n,v])=>`<div><small>${n}</small><b>${v}</b></div>`).join('')}</div>`;
+function selP(){const [y,m]=ref.split('-').map(Number),pre=ref.slice(0,7),days=group(T,t=>t.fecha);
+let c=['L','M','X','J','V','S','D'].map(x=>`<span>${x}</span>`).join('')+'<span></span>'.repeat((new Date(y,m-1,1).getDay()+6)%7);
+for(let d=1;d<=new Date(y,m,0).getDate();d++){const f=pre+'-'+String(d).padStart(2,'0'),l=days[f],n=l?sum(l):0;
+c+=`<button type="button" data-a="day" data-id="${f}" class="${l?n>0?'G':n<0?'P':'N':''} ${P!=='todo'&&per({fecha:f})?'sel':''}" aria-label="${f}${l?', '+$$(n):', sin operaciones'}">${d}<small>${l?(n>0?'+':'')+$$(n).replace('.00',''):''}</small></button>`}
+const q=(a,id,tx,on)=>`<button type="button" class="${on?'on':'q'}" data-a="${a}" data-id="${id}">${tx}</button>`;
+return`<div class="box">${[['dia','Diario'],['semana','Semanal'],['mes','Mensual'],['anio','Anual'],['todo','Ver todo']].map(([v,n])=>q('per',v,n,P===v)).join('')}
+<div>${q('nav',-12,'«')}${q('nav',-1,'‹')} <b>${new Date(y,m-1,1).toLocaleDateString('es',{month:'long',year:'numeric'})}</b> ${q('nav',1,'›')}${q('nav',12,'»')}</div><div class="cal">${c}</div><small class="m">Verde: ganancia. Rojo: pérdida. Gris: neutro. Sin color: sin operaciones.</small></div>`}
+
+const preguntas=()=>[...new Set(String(C.preg||'').split('\n').map(x=>x.trim()).filter(Boolean))];
+const CAT=['Mal análisis','Mal punto de entrada','Estrategia no cumplida','Falta de confirmación','Impulsividad','Gestión de riesgo incorrecta','Resultado adverso sin error identificable'];
+const NOINFO='No hay información suficiente para identificar la causa de esta pérdida. Necesitas proporcionar más detalles sobre tu análisis y entrada.';
+const CHK={lec:'¿Tu lectura del mercado fue correcta?',ent:'¿Entraste en buen momento?',cum:'¿Cumpliste tu estrategia?',conf:'¿Esperaste confirmación?'};
+const POS={conf:/(esper[eé] (la )?confirmaci|con confirmaci)/,cum:/(cumpl[ií]|respet[eé]) (con )?(mi |la )?(estrategia|plan)/,ent:/(buena entrada|buen (momento|punto))/};
+const texto=t=>[t.nota||'',...Object.entries(t.resp||{}).map(([q,v])=>/^s[ií]$/i.test(v)?(q.includes('?')?'':q):/^no\W*$/i.test(v)?'':v)].join('. ').toLowerCase();
+const TEMA={conf:/confirmaci/i,cum:/estrategia|plan/i,ent:/entrada|entraste|momento/i,lec:/lectura|an[aá]lisis/i};
+function marcas(t){const x=texto(t),o={...t};for(const [q,v] of Object.entries(t.resp||{})){const r=v.match(/^\s*(s[ií]|no)(?![a-záéíóúñ])/i),k=Object.keys(TEMA).find(k=>q.includes('?')&&TEMA[k].test(q));if(r&&k&&!o[k])o[k]=r[1].toLowerCase()==='no'?'No':'Sí'}for(const k in POS){const m=x.match(POS[k]);if(!o[k]&&m&&!/\b(no|sin) (\S+ )?$/.test(x.slice(0,m.index)))o[k]='Sí'}return o}
+function senales(t){const x=texto(t),o=[],has=r=>{const m=x.match(r);return m&&!/\b(no|sin) (\S+ )?$/.test(x.slice(0,m.index))};
+const add=(i,q,r)=>{if(q)o.push([CAT[i],'Alta']);else if(r&&has(r))o.push([CAT[i],'Baja'])};
+add(5,t.v);add(0,t.lec==='No',/(mal análisis|analicé mal|interpreté mal|me equivoqué de dirección)/);
+add(1,t.ent==='No',/entr[eé] (muy |demasiado )?(pronto|tarde|antes)/);add(2,t.cum==='No',/(no cumpl|no respet[eé] (mi|la) estrategia|fuera de (mi )?plan)/);
+add(3,t.conf==='No',/(sin (esperar )?(la )?confirmaci|no esper[eé])/);
+add(4,['Ansiedad','Frustración','Miedo a perderla','Recuperar dinero'].includes(t.emo),/(impuls|recuperar|frustra|ansied|ansios|desesper|no quer[ií]a perderme)/);return o}
+function clasificar(t){if(t.cls)return[[t.cls,'Corregida por ti']];const u=marcas(t),o=senales(u);if(o.length)return o;
+return u.cum==='Sí'&&u.conf==='Sí'&&texto(t).length>=30?[[CAT[6],'Media']]:[]}
+function evalua(o){const t=marcas(o),c=clasificar(t);if(t.res==='P')return c.length?c.map(x=>`${x[0]} (confianza: ${x[1].toLowerCase()})`).join('; '):NOINFO;
+const bad=c.filter(x=>x[0]!==CAT[6]);if(bad.length)return'Decisión arriesgada que salió bien: '+bad.map(x=>x[0].toLowerCase()).join(', ')+'.';
+const ok=[t.cum==='Sí'&&'respetaste la estrategia',t.ent==='Sí'&&'buena entrada',t.conf==='Sí'&&'esperaste confirmación',!t.v&&'respetaste el riesgo',t.lec==='Sí'&&'seguiste tu análisis'].filter(Boolean);
+return c.length?'Buena decisión que ganó. Repite: '+ok.join(', ')+'.':'Ganada, pero faltan datos para saber si fue buena decisión o suerte.'}
+
+function activos(a){if(!a.length)return'<div class="box m">Sin operaciones en este periodo.</div>';
+const r=rank(a.map(t=>({...t,par:t.activo.trim().toUpperCase()+(t.mercado==='OTC'?' OTC':'')})),'par'),gana=r.filter(x=>x.net>0),pierde=r.filter(x=>x.net<0).reverse(),dice=l=>l.length?`${E(l[0].n)} (${money(l[0].net)} en ${l[0].l.length} op.)`:'ninguno';
+return`<div class="box">Activo que más te deja: <b>${dice(gana)}</b><br>Activo que más te quita: <b>${dice(pierde)}</b></div>`+tabla(['Activo','Op.','Ganado','Perdido','Neto','Win rate'],r.map(x=>[E(x.n),x.l.length,money(sum(x.l.filter(t=>t.res==='G'))),money(sum(x.l.filter(t=>t.res==='P'))),money(x.net),x.wr.toFixed(0)+'%']))}
+const retornos=()=>String(C.rets).split(/[,;\s%]+/).map(Number).filter(n=>n>0);
+const lista=()=>C.activos.split(',').map(x=>x.trim()).filter(Boolean);
+const listaAct=()=>`<input id="nuevoA" placeholder="Ej. AUD/CAD" aria-label="Nuevo activo"><button data-a="addA" ${ready&&!demo?'':'disabled'}>Añadir activo</button><p>${lista().map(x=>`<button class="q" data-a="delA" data-id="${E(x)}" ${ready&&!demo?'':'disabled'}>${E(x)} ✕</button>`).join('')}</p>`;
+const bloqueado=()=>Math.max(0,(C.lock||0)-Date.now());
+const reloj=ms=>{const x=Math.ceil(ms/1000);return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
+function caja(color,html,id){const m=document.createElement('dialog');if(id)m.id=id;m.style.cssText=`background:var(--s);color:var(--t);border:2px solid var(--${color});border-radius:10px;max-width:420px;width:90%;padding:20px`;m.innerHTML=html;document.body.append(m);m.showModal();return m}
+const aviso=(color,titulo,texto)=>caja(color,`<h2>${titulo}</h2><p>${texto}</p><button onclick="this.closest('dialog').remove()">Entendido</button>`);
+function motivosAlto(){const d=T.filter(t=>t.fecha===hoy()),np=losses(d.slice(C.unlock?.d===hoy()?C.unlock.n:0)),ng=wins(d),net=Math.round(sum(d)*100)/100,cambio=Math.round(sum(T)*100)/100;
+const perdida=[np>=C.maxPerd&&['Pérdidas del día',np,C.maxPerd],net<=-C.limite&&['Pérdida del día',$$(-net),$$(C.limite)],cambio<=-C.limite&&['Tu capital bajó',$$(-cambio),$$(C.limite)]].filter(Boolean);
+const ganancia=[ng>=C.rachaG&&['Ganadas para parar',ng,C.rachaG],ng>=C.maxGan&&['Ganadas máximas del día',ng,C.maxGan],net>=C.meta&&['Ganancia del día',$$(net),$$(C.meta)],cambio>=C.meta&&['Tu capital aumentó',$$(cambio),$$(C.meta)]].filter(Boolean);
+return{perdida,ganancia,net}}
+function toca(t,m){const v=C.visto?.d===hoy()?C.visto:{d:hoy(),k:[]},antes=JSON.stringify(v);
+const ver=(l,a)=>{if(!l.length)return false;const dia=l.some(x=>/^(Pérdida|Ganancia) del día$/.test(x[0])),sale=!v.k.includes(a)||dia&&!v.k.includes(a+'dia');if(sale)v.k=[...new Set([...v.k,a,...(dia?[a+'dia']:[])])];return sale};
+const mal=ver(m.perdida,'p'),bien=ver(m.ganancia,'g');C.visto=v;return{mal,bien,cambio:JSON.stringify(v)!==antes}}
+async function anuncio(t){if(demo||!t&&bloqueado())return;const m=motivosAlto(),{perdida,ganancia,net}=m,q=toca(t,m);
+const ver=(mal,l,id)=>l.length&&caja(mal?'r':'g',`<h2 style="margin-top:0;color:var(--${mal?'r':'g'})">${mal?'Detente ahora':'Objetivo cumplido: detente'}</h2><p>${mal?'Es momento de detenerte, respirar y analizar. No intentes recuperar lo perdido mediante decisiones impulsivas.</p><p>El mercado siempre tendrá nuevas oportunidades. Tu capital y tu estabilidad emocional son prioridad.':'Buen trabajo respetando tu plan. Cierra la sesión y protege tus ganancias.'}</p><table><tr><th>Límite alcanzado</th><th>Llevas</th><th>Ajuste</th></tr>${l.map(x=>`<tr><td style="white-space:normal">${x[0]}</td><td><b>${x[1]}</b></td><td>${x[2]}</td></tr>`).join('')}</table><p class="m">Resultado de hoy: ${money(net)}<br>Capital inicial: ${$$(C.capital)}. Balance actual: ${$$(C.capital+sum(T))}</p><button onclick="this.closest('dialog').remove()">Entendido</button>`,id);
+if(q.bien){$('#gana')?.remove();ver(false,ganancia,'gana')}if(q.mal){$('#alto')?.remove();ver(true,perdida,'alto')}
+if(q.cambio)try{await saveCfg()}catch{fail()}}
+async function psico(t){if(demo||t.fecha!==hoy())return;const k=streak(T.filter(x=>x.fecha===hoy()));
+if(t.res==='P'&&k.k==='P'&&k.n>C.maxPerd){C.lock=Date.now()+C.bloqueoMin*6e4;C.manual=false;vigila();await saveCfg()}await anuncio(t)}
+function vigila(){const ms=bloqueado();let m=$('#lock');if(!ms){if(m){m.remove();render()}return}
+if(m&&!m.open){m.remove();m=null}
+if(!m){m=caja('r','<h2>Bitácora bloqueada</h2><p>'+(C.manual?'Activaste una pausa.':'Seguiste operando después de tu límite de pérdidas y volviste a perder.')+' Aléjate de la pantalla y respira. No operes en tu plataforma hasta que termine.</p><p style="font-size:42px;text-align:center;margin:8px 0" id="cd"></p>','lock');m.addEventListener('cancel',e=>e.preventDefault())}
+m.querySelector('#cd').textContent=reloj(ms)}
+setInterval(vigila,1000);
+function estrategias(a){const r=rank(a,'estr'),max=Math.max(...r.map(x=>Math.abs(x.net)),1);
+const barras=r.map(x=>`<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:8px"><span>${E(x.n)}</span><b>${money(x.net)}</b></div><div style="height:10px;background:var(--l);border-radius:5px"><div style="height:100%;width:${Math.abs(x.net)/max*100}%;background:var(${x.net<0?'--r':'--g'});border-radius:5px"></div></div></div>`).join('');
+return'<h2>Estrategias</h2>'+tabla(['Estrategia','Op','G/P','Win rate','Neto','Rentabilidad','Muestra'],r.map(x=>[E(x.n),x.l.length,wins(x.l)+'/'+losses(x.l),x.wr.toFixed(1)+'%',money(x.net),(x.net/(x.l.reduce((s,t)=>s+t.monto,0)||1)*100).toFixed(1)+'%',x.l.length<20?'Insuficiente':'Suficiente']))+`<h2>Resultado neto por estrategia</h2><div class="box">${barras}</div>`}
+const NEG=/(^|\s)(mal[ao]?s?|no|sin|impuls\S*|tarde|anticip\S*|error\S*|ansied\S*|frustr\S*|miedo|recuperar)(?=\s|$|[.,])/i;
+const marcados=t=>Object.entries(t.resp||{}).filter(([q,v])=>v&&!/^no\W*$/i.test(v)).map(x=>x[0]);
+function porMotivo(a){const o={};for(const t of a)for(const q of marcados(t)){const x=o[q]||(o[q]={q,g:0,p:0,e:0,net:0});x[t.res==='G'?'g':t.res==='P'?'p':'e']++;x.net+=pl(t)}
+const l=Object.values(o);return{l,bien:l.filter(x=>!NEG.test(x.q)&&x.g>x.p).sort((x,y)=>y.g-x.g),mal:l.filter(x=>NEG.test(x.q)||x.p>x.g).sort((x,y)=>y.p-x.p)}}
+function motivos(a){const{l,bien,mal}=porMotivo(a),sin=a.filter(t=>!marcados(t).length).length;
+const lista=(m,v)=>m.length?m.slice(0,5).map(x=>`<p><b>${E(x.q)}</b><br><small class="m">${x.g} ganadas, ${x.p} perdidas${x.e?`, ${x.e} empates`:''}. Neto ${money(x.net)}</small></p>`).join(''):`<span class="m">${v}</span>`;
+const consejo=[mal[0]&&`Lo primero a corregir: <b>${E(mal[0].q)}</b>.`,bien[0]&&`Sigue repitiendo: <b>${E(bien[0].q)}</b>.`,sin&&`${sin} operación(es) sin motivo marcado.`,a.length<10&&'Son pocas operaciones: tómalo como una señal, no como una conclusión.'].filter(Boolean);
+return`<h2>Qué estás haciendo bien</h2><div class="box">${lista(bien,'Aún no hay motivos que destaquen en tus ganadas.')}</div><h2>Errores más frecuentes</h2><div class="box">${lista(mal,'Aún no hay errores marcados.')}</div><h2>Cómo mejorar</h2><div class="box">${l.length?consejo.join('<br>'):'Marca el motivo en cada operación para ver tu resumen.'}</div>`}
+const V={
+panel(){const a=T.filter(t=>per(t)),g=a.filter(t=>t.res==='G'),p=a.filter(t=>t.res==='P'),n=sum(a),s=streak(a);
+return`<h1>Panel</h1>${banner()}${selP()}${kpis([['Capital inicial',$$(C.capital)],['Balance actual',$$(C.capital+sum(T))],['Ganancia total',money(sum(g))],['Pérdida total',money(sum(p))],['Resultado neto',money(n)],['Rentabilidad',(n/C.capital*100||0).toFixed(2)+'%'],['Operaciones',a.length],['Ganadas',g.length],['Perdidas',p.length],['Empates',a.length-g.length-p.length],['Win rate',wr(a).toFixed(1)+'%'],['Racha actual',s.n?s.n+({G:' ganadas',P:' perdidas',E:' empates'}[s.k]):'—']])}
+<h2>Resumen de mi trading</h2><div class="box">${resumen(a)}</div>
+<h2>Ganancias y pérdidas por activo</h2>${activos(a)}
+<h2>Evolución del balance</h2><div class="box">${line(a)}</div><h2>Ganancias contra pérdidas</h2><div class="box">${bars([['Ganancias',sum(g)],['Pérdidas',sum(p)]])}</div>
+<h2>Rendimiento diario</h2><div class="box">${serie(a,t=>t.fecha,30)}</div><h2>Semanal</h2><div class="box">${serie(a,t=>lunes(t.fecha),12)}</div><h2>Mensual</h2><div class="box">${serie(a,t=>t.fecha.slice(0,7),12)}</div>`},
+nueva(){const t=edit||{fecha:hoy(),hora:new Date().toTimeString().slice(0,5),tipo:'CALL',mercado:'Normal',ret:80,res:'G',activo:'EUR/USD',exp:'1 min',monto:''};
+const block=!edit&&alerts().length;
+const I=(k,l,ty='text',x='')=>`<label>${l}<input name="${k}" type="${ty}" value="${E(t[k])}" required ${x}></label>`,S=(k,l,o)=>`<label>${l}<select name="${k}">${o.map(([v,n])=>`<option value="${E(v)}" ${t[k]===v?'selected':''}>${E(n??v)}</option>`).join('')}</select></label>`;
+return`<h1>${edit?'Editar':'Nueva'} operación</h1>${banner()}<form id="op">${block?'<div class="box al stop">Registro bloqueado por tus reglas. Si ya hiciste la operación, márcalo para anotarla como infracción.<br><label><input type="checkbox" name="inf"> Ya la hice: registrar como infracción</label></div>':''}<div class="f">${I('fecha','Fecha','date')}${I('hora','Hora','time')}${S('tipo','Tipo',[['CALL','COMPRA (CALL)'],['PUT','VENTA (PUT)']])}${S('activo','Activo',[...new Set([...lista(),...(edit?[edit.activo]:[])])].map(x=>[x]))}${S('mercado','Mercado',[['Normal'],['OTC']])}${I('monto','Monto invertido','number','min="0.01" step="0.01"')}${I('ret','Retorno ofrecido %','number','min="0" step="1"')}${retornos().length?`<div><small class="m">Retorno con un toque</small><div style="display:flex;flex-wrap:wrap;gap:6px">${retornos().map(n=>`<button type="button" class="q" data-a="ret" data-id="${n}" style="margin:0">${n}%</button>`).join('')}</div></div>`:''}${S('res','Resultado',[['G','GANADA'],['P','PERDIDA'],['E','EMPATE']])}${S('estr','Estrategia',C.estr.split(',').map(x=>[x.trim()]))}${I('exp','Expiración')}</div>${preguntas().length?`<div class="box"><b>Motivo de ganada o pérdida de la operación</b>${preguntas().map((q,i)=>`<label style="display:flex;gap:10px;align-items:center;padding:8px 0;color:var(--t);font-size:15px"><input type="checkbox" name="q${i}" value="${E(t.resp?.[q]||'Sí')}" ${t.resp?.[q]&&!/^no\W*$/i.test(t.resp[q])?'checked':''}>${E(q)}</label>`).join('')}</div>`:''}<p id="calc"></p>
+<label>Explicación: por qué entraste, qué viste en el mercado, por qué ganaste o perdiste, si respetaste tu riesgo y qué mejorar<textarea name="nota">${E(t.nota)}</textarea></label>${assets?'<label>Captura de la entrada<input type="file" id="shot" accept="image/*"></label>':'<p class="m">Las capturas no están disponibles en esta vista.</p>'}<button ${ready?'':'disabled'}>Guardar operación</button> <span id="fm" class="r"></span></form>`},
+historial(){const a=T.filter(t=>per(t)&&(!F.activo||t.activo.toLowerCase().includes(F.activo.toLowerCase()))&&(!F.res||t.res===F.res)&&(!F.estr||t.estr===F.estr)).reverse();
+const o=(k,l)=>`<select data-f="${k}" aria-label="${k}">${l.map(([v,n])=>`<option value="${E(v)}" ${F[k]===v?'selected':''}>${E(n)}</option>`).join('')}</select>`;
+return`<h1>Historial</h1>${selP()}<div class="f"><input data-f="activo" placeholder="Activo" value="${E(F.activo)}">${o('res',[['','Todas'],['G','Ganadas'],['P','Perdidas'],['E','Empates']])}${o('estr',[['','Toda estrategia'],...[...new Set(T.map(t=>t.estr))].map(x=>[x,x])])}</div>`+(a.length?a.slice(0,100).map(t=>`<details class="box"><summary>${t.fecha} ${t.hora}, ${E(t.activo)} ${t.tipo} ${money(pl(t))}${t.v?' <span class="r">infracción</span>':''}</summary><p class="m">${t.mercado}, monto ${$$(t.monto)}, retorno ${t.ret}%, ${E(t.estr)}, expira ${E(t.exp)}</p><p class="ex">${E(t.nota)||'Sin explicación.'}</p>${(m=>m.length?`<p><b>Motivo de ganada o pérdida de la operación</b><br>${m.map(q=>'✓ '+E(q)).join('<br>')}</p>`:'')(Object.entries(t.resp||{}).filter(([q,v])=>v&&!/^no\W*$/i.test(v)).map(x=>x[0]))}${t.hist?`<p class="m">${t.hist.map(E).join('<br>')}</p>`:''}${t.img?`<img src="/_blob/${E(t.img)}" alt="Captura">`:''}<button class="q" data-a="edit" data-id="${E(t.id)}">Editar</button><button class="q" data-a="del" data-id="${E(t.id)}">${del===t.id?'Confirmar eliminación':'Eliminar'}</button></details>`).join(''):'<p class="m">No hay operaciones con estos filtros.</p>')},
+analisis(){const a=T.filter(t=>per(t)),head='<h1>Análisis</h1>'+selP();if(!a.length)return head+'<div class="box m">No hay operaciones en este periodo.</div>';
+const g=a.filter(t=>t.res==='G'),p=a.filter(t=>t.res==='P'),n=sum(a),r=rank(a,'estr'),dice=x=>x?`${E(x.n)} (${money(x.net)})`:'Sin comparación';
+const err=porMotivo(a).mal.map(x=>[x.q,x.p]),peor=r.length>1?r.at(-1):null;
+return head+'<div class="par">'+kpis([['Operaciones',a.length],['Resultado neto',money(n)],['Ganancias',money(sum(g))],['Pérdidas',money(sum(p))],['Op. ganadas',g.length],['Op. perdidas',p.length],['Empates',a.length-g.length-p.length],['Efectividad',wr(a).toFixed(1)+'%'],['Mejor estrategia',dice(r[0])],['Peor estrategia',dice(peor)],['Mejor activo',dice(rank(a,'activo')[0])],['Peor activo',dice((l=>l.length>1?l.at(-1):null)(rank(a,'activo')))]])+'</div>'
++`<h2>Operaciones del periodo</h2>${tabla(['Fecha','Hora','Activo','Resultado'],[...a].reverse().map(t=>[t.fecha.split('-').reverse().join('/'),t.hora,E(t.activo),`<b class="${col_(pl(t))}">${pl(t)>0?'+':''}${$$(pl(t))}</b>`]))}
+${estrategias(a)}
+<h2>Resumen financiero</h2><div class="box"><p>Total de operaciones: <b>${a.length}</b><br>Ganadas: <b class="g">${g.length}</b> (${money(sum(g))})<br>Perdidas: <b class="r">${p.length}</b> (${money(sum(p))})<br>Empates: <b>${a.length-g.length-p.length}</b><br>Resultado neto: <b>${money(n)}</b></p>${n>0?'Ganaste':n<0?'Perdiste':'Quedaste igual:'} ${$$(Math.abs(n))} con ${wr(a).toFixed(0)}% de efectividad.${err.length?` A mejorar: ${E(err[0][0])}.`:''}${a.length<10?' Aún son pocas operaciones.':''}</div>
+${motivos(a)}
+<h2>Observaciones generales</h2>${[`Activo con mejor resultado: ${dice(rank(a,'activo')[0])}.`,`Activo con peor resultado: ${dice((l=>l.length>1?l.at(-1):null)(rank(a,'activo')))}.`,...errores(a),...(P==='todo'?observ().filter(x=>!errores(a).includes(x)):[])].map(x=>`<div class="box">${x}</div>`).join('')}
+<h2>Rendimiento por periodo</h2>${tabla(['Periodo','Op.','Win rate','Neto'],Object.entries(group(a,t=>P==='anio'||P==='todo'?t.fecha.slice(0,7):P==='mes'?'Sem. '+lunes(t.fecha):t.fecha)).map(([k,l])=>[k,l.length,wr(l).toFixed(0)+'%',money(sum(l))]))}`},
+psico(){const d=T.filter(t=>t.fecha===hoy()),m=motivosAlto(),alto=m.perdida.length>0,listo=m.ganancia.length>0;
+const [c,tx]=bloqueado()?['stop','Bloqueada: espera a que termine la pausa.']:alto?['stop','Detente. Alcanzaste un límite de pérdidas.']:listo?['ok','Detente. Alcanzaste un objetivo de ganancia.']:['','Puedes operar siguiendo tu plan.'];
+return`<h1>Psicotrading</h1><div class="box al ${c}"><b>${tx}</b></div>${kpis([['Pérdidas hoy',losses(d)+' de '+C.maxPerd],['Ganadas para parar',wins(d)+' de '+C.rachaG],['Ganadas hoy',wins(d)+' de '+C.maxGan],['Resultado de hoy',money(sum(d))]])}<h2>Bloqueo de la bitácora</h2><form id="blq" class="box"><label>Duración en minutos (1 a 1440)<input name="min" type="number" min="1" max="1440" step="1" required value="${C.bloqueoMin}"></label><button ${ready&&!demo?'':'disabled'}>Guardar tiempo</button> <button type="button" class="q" data-a="lockNow" ${ready&&!demo?'':'disabled'}>Bloquear ahora</button></form><h2>Tus reglas</h2><div class="box"><p>Al llegar a ${C.maxPerd} pérdidas en el día, seguidas o no: aviso para detenerte.</p><p>Al perder ${$$(C.limite)} en el día o bajar ese monto tu capital: aviso para detenerte.</p><p>Al ganar ${$$(C.meta)} en el día o subir ese monto tu capital: aviso para cerrar la sesión.</p><p>Si superas las pérdidas consecutivas y vuelves a perder: bloqueo de ${C.bloqueoMin} minutos.</p><p>Al ganar ${C.rachaG} o ${C.maxGan} en el día, seguidas o no: aviso para cerrar la sesión.</p><a href="#ajustes" style="color:var(--b)">Cambiar límites en Ajustes</a></div>`},
+ajustes(){const L={capital:'Capital inicial',maxMonto:'Monto máximo por operación',riesgo:'Riesgo máximo %',maxOps:'Operaciones por día',maxPerd:'Pérdidas máximas por día',rachaG:'Ganadas para parar',maxGan:'Ganadas máximas por día',meta:'Objetivo de ganancia diaria',limite:'Límite de pérdida diaria'};
+return`<h1>Ajustes</h1><form id="cfg"><div class="f">${Object.entries(L).map(([k,l])=>`<label>${l}<input name="${k}" type="number" min="0.01" step="any" required value="${C[k]}"></label>`).join('')}</div><label>Estrategias (separadas por coma)<input name="estr" required value="${E(C.estr)}"></label><label>Retornos rápidos % (sepáralos con comas, por ejemplo 80, 85, 92)<input name="rets" value="${E(C.rets)}"></label><label>Apartados de Nueva operación (escribe uno por línea lo que quieres que lleve)<textarea name="preg">${E(C.preg)}</textarea></label><button ${ready&&!demo?'':'disabled'}>Guardar reglas</button></form>
+<h2>Mis activos</h2><div class="box" id="act">${listaAct()}</div>
+<h2>Respaldo</h2>${dl?'<button data-a="csv">Exportar CSV (Excel)</button><button data-a="bak">Descargar copia de seguridad</button>':'<p class="m">La descarga no está disponible en esta vista.</p>'}<label>Restaurar copia (.json)<input type="file" id="rest" accept=".json"></label>
+<h2>Eliminaciones</h2><p class="m">${(C.borradas||[]).map(E).join('<br>')||'Ninguna.'}</p>
+<h2>Demostración</h2><button class="q" data-a="demo">${demo?'Quitar datos de demostración':'Ver datos de demostración'}</button><p class="m">La demostración no se guarda ni se mezcla con tus datos.</p>`}};
+
+function render(){sort();const h=location.hash.slice(1),p=V[h]?h:'panel';
+$('#nav').innerHTML=[['panel','Panel'],['nueva','Nueva'],['historial','Historial'],['analisis','Análisis'],['psico','Psicotrading'],['ajustes','Ajustes']].map(([k,n])=>`<a href="#${k}" class="${k===p?'on':''}">${n}</a>`).join('');
+$('#v').innerHTML=(demo?'<div class="box al">Estás viendo datos de demostración. <button class="q" data-a="demo">Quitar</button></div>':'')+V[p]();if(p==='nueva')calc()}
+function calc(){const f=$('#op');if(!f)return;const t={monto:+f.monto.value,ret:+f.ret.value,res:f.res.value},bal=C.capital+sum(T),max=Math.min(C.maxMonto,bal*C.riesgo/100);
+$('#calc').innerHTML=`${t.res==='G'?'Ganancia obtenida':t.res==='E'?'Empate, recuperas tu monto':'Pérdida registrada'}: <b>${money(pl(t))}</b>${t.monto>max?` <span class="r">El monto supera tu máximo de ${$$(max)}.</span>`:''}`}
+const LS='bitacora';
+const local=()=>{try{localStorage.setItem(LS,JSON.stringify({C,T:real}))}catch{throw Error('sin espacio')}};
+async function put(t){if(col)await col.doc(t.id).set(t);real=real.filter(x=>x.id!==t.id).concat(t);if(!col)local();T=[...real]}
+async function saveCfg(){if(col)await col.doc('_config').set(C);else local()}
+const fail=()=>$('#msg').textContent='No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.';
+
+addEventListener('hashchange',()=>{if(location.hash!=='#nueva')edit=null;del=null;render()});
+document.addEventListener('input',e=>{if(e.target.closest('#op'))calc()});
+document.addEventListener('change',async e=>{const x=e.target;
+if('p'in x.dataset)P=x.value;else if('ref'in x.dataset)ref=x.value||hoy();else if(x.dataset.f)F[x.dataset.f]=x.value;
+else if(x.id==='rest'){if(!ready||demo)return;try{const d=JSON.parse(await x.files[0].text());const num=['monto','ret'];
+for(const t of d.T){if(!/^[\w-]+$/.test(t.id)||t.id==='_config'||!/^\d{4}-\d\d-\d\d$/.test(t.fecha)||num.some(k=>!Number.isFinite(t[k])))throw 0;await put({...t,tipo:t.tipo==='PUT'?'PUT':'CALL',mercado:t.mercado==='OTC'?'OTC':'Normal',hora:/^\d\d:\d\d$/.test(t.hora)?t.hora:'00:00'})}
+for(const k in DEF)if(typeof d.C[k]===typeof DEF[k])C[k]=d.C[k];await saveCfg();$('#msg').textContent='Copia restaurada.'}catch{$('#msg').textContent='Ese archivo no es una copia válida o no se pudo guardar.'}}else return;render()});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));
+try{if(bloqueado())return;
+if(f.id==='blq'){C.bloqueoMin=+d.min;await saveCfg();render();$('#msg').textContent='Tiempo de bloqueo guardado.';return}
+if(f.id==='cfg'){for(const k in d)C[k]=k==='estr'||k==='preg'||k==='rets'?d[k]:+d[k];delete C.visto;await saveCfg();render();$('#msg').textContent='Reglas guardadas.';return}
+if(demo){$('#fm').textContent='Quita la demostración para registrar.';return}
+if(!edit&&d.fecha===hoy()&&alerts().length&&!d.inf){$('#fm').textContent='Sesión bloqueada.';return}
+const btn=f.querySelector('button:not([type=button])');
+if(!edit&&!f.dataset.dup&&T.some(o=>['fecha','hora','activo','tipo','res'].every(k=>o[k]===d[k])&&o.monto===+d.monto)){f.dataset.dup=1;$('#fm').textContent='Ya existe una operación igual. Pulsa Guardar otra vez si es distinta.';return}
+const old=edit,antes=alerts().map(x=>x[1]);btn.disabled=true;
+const t={...edit,...d,id:edit?.id||'t'+Date.now(),monto:+d.monto,ret:+d.ret};delete t.inf;t.resp={...edit?.resp};preguntas().forEach((q,i)=>{t.resp[q]=d['q'+i]||'';delete t['q'+i]});
+if(!edit)t.v=!!d.inf||t.monto>Math.min(C.maxMonto,(C.capital+sum(T))*C.riesgo/100);
+const file=$('#shot')?.files[0];if(file){try{t.img=(await assets.upload(file)).id}catch{$('#fm').textContent='No se pudo subir la captura.';btn.disabled=false;return}}
+if(old){const ch=['fecha','hora','activo','tipo','mercado','monto','ret','res','estr','exp','nota','cls'].filter(k=>String(old[k]??'')!==String(t[k]??''));
+if(JSON.stringify(old.resp||{})!==JSON.stringify(t.resp))ch.push('respuestas');
+if(ch.length)t.hist=[...(old.hist||[]),`${new Date().toLocaleString('es')}: ${ch.includes('res')?'corrección de resultado':'edición'} (${ch.map(k=>k==='res'?`resultado ${old.res} a ${t.res}`:k).join(', ')})`]}
+await put(t);
+if(old){const nuevas=alerts().map(x=>x[1]).filter(m=>!antes.includes(m)&&/pérdidas hoy/.test(m));if(nuevas.length){C.silencio={d:hoy(),m:[...(C.silencio?.d===hoy()?C.silencio.m:[]),...nuevas]};await saveCfg()}}
+else if(C.silencio){delete C.silencio;await saveCfg()}
+edit=null;location.hash='panel';render();if(!old)await psico(t);else if(t.fecha===hoy())await anuncio(t)}catch{fail()}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+try{if(a==='lockNow'){const i=$('#blq [name=min]');if(!ready||demo||!i.reportValidity())return;if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent=`Confirmar bloqueo de ${i.value} min`;return}C.bloqueoMin=+i.value;C.lock=Date.now()+C.bloqueoMin*6e4;C.manual=true;vigila();await saveCfg()}
+else if(a==='ret'){const i=$('[name=ret]');i.value=id;i.dispatchEvent(new Event('input',{bubbles:true}))}
+else if(a==='day'||a==='per'||a==='nav'){if(a==='day'){ref=id;P='dia'}else if(a==='per')P=id;else{const d=new Date(ref.slice(0,7)+'-01T12:00');d.setMonth(d.getMonth()+ +id);ref=iso(d)}render()}
+else if(a==='addA'||a==='delA'){if(!ready||demo)return;let l=lista();if(a==='addA'){const v=$('#nuevoA').value.replace(/,/g,'').trim().toUpperCase();if(!v||l.includes(v))return;l.push(v)}else{if(l.length<2)return;l=l.filter(x=>x!==id)}C.activos=l.join(', ');await saveCfg();$('#act').innerHTML=listaAct()}
+else if(a==='demo'){demo=!demo;if(demo){T=Array.from({length:36},(_,i)=>{const d=new Date();d.setDate(d.getDate()-Math.floor((35-i)/4));return{id:'d'+i,fecha:iso(d),hora:`${10+i%4}:15`,tipo:i%2?'CALL':'PUT',activo:['EUR/USD','GBP/USD','USD/JPY'][i%3],mercado:i%5?'Normal':'OTC',monto:20+(i%7?0:15),ret:82,res:[1,1,0,1,0,0,1][i%7]?'G':'P',estr:C.estr.split(',')[i%3].trim(),exp:'1 min',nota:'Operación de ejemplo.'}})}else T=[...real];render()}
+else if(a==='edit'){if(demo)return;edit=T.find(t=>t.id===id);location.hash='nueva'}
+else if(a==='del'){if(demo)return;if(del!==id){del=id;b.textContent='Confirmar eliminación';return}const t=T.find(x=>x.id===id);C.borradas=[...(C.borradas||[]),`${new Date().toLocaleString('es')}: eliminada ${t.fecha} ${t.hora} ${t.activo} ${$$(pl(t))}`].slice(-100);await saveCfg();if(col)await col.doc(id).delete();real=real.filter(x=>x.id!==id);if(!col)local();T=[...real];if(t.img&&assets)assets.delete(t.img).catch(()=>{});render()}
+else if(a==='unlock'){const d=T.filter(t=>t.fecha===hoy()),l=d.at(-1);
+if($('#refl').value.trim().length<40||Date.now()-new Date(l.fecha+'T'+l.hora)<9e5){$('#um').textContent=' Falta el análisis o no han pasado 15 minutos.';return}
+C.unlock={d:hoy(),n:d.length,nota:$('#refl').value};if(!demo)await saveCfg();render()}
+else if(a==='csv'){const k=['fecha','hora','tipo','activo','mercado','monto','ret','res','estr','exp','nota'],q=v=>{let s=String(v??'');if(typeof v==='string'&&/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+await dl.save({filename:'operaciones.csv',data:'\ufeff'+[k.concat('resultado_neto').join(),...T.map(t=>k.map(x=>q(t[x])).concat(pl(t)).join())].join('\n')})}
+else if(a==='bak')await dl.save({filename:'copia-bitacora.json',data:JSON.stringify({C,T:real})})}catch(err){if(a!=='csv'&&a!=='bak')fail()}});
+
+function useLocal(){try{const d=JSON.parse(localStorage.getItem(LS));if(d){C={...DEF,...d.C};real=d.T;T=[...real]}}catch{}ready=true;$('#msg').textContent='Guardando solo en este navegador. Haz copias de seguridad.';render();anuncio()}
+async function init(){render();if(!window.claude?.use){dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}};navigator.storage?.persist?.();return useLocal()}
+claude.use('downloads').then(x=>{dl=x;if(location.hash==='#ajustes')render()});claude.use('assets').then(x=>{assets=x;if(location.hash==='#nueva'&&!edit)render()});
+const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return useLocal();
+const c=db.collection('data/users/'+await user.id());
+const timer=setTimeout(()=>$('#msg').textContent='La conexión tarda; el guardado se activará al cargar tus datos.',1e4);
+c.onSnapshot(s=>{if(!ready&&s.metadata?.fromCache&&!s.docs.length)return;clearTimeout(timer);col=c;
+real=[];for(const d of s.docs){if(d.id==='_config')C={...DEF,...d.data()};else real.push({...d.data()})}
+if(!demo)T=[...real];const first=!ready;ready=true;$('#msg').textContent='';if(first||!['#nueva','#ajustes'].includes(location.hash))render();if(first)anuncio()},()=>$('#msg').textContent='No se pudieron leer tus datos. Recarga la página.')}
+init();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
